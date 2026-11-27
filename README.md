@@ -9,11 +9,20 @@
 
 本模板从 FDE 周报项目的双发布骨架演进而来，包含登录、权限与系统管理工作台，可作为后续业务项目的起点。
 
+> **刚 clone 下来，先走这条线**
+>
+> 1. `npm install`
+> 2. 跑**独立模式**（第一节 1.1）——不依赖妙搭，起个本地 Postgres 就能看到登录页和工作台，约 10 分钟
+> 3. 要发到妙搭，再按第二节 2.1 配你自己的 appId 和授权
+> 4. 日常发版用 `npm run deploy`（第二节 2.2），打包前先看 2.3 的注意事项
+>
+> 先跑通独立模式再接妙搭，是因为独立模式的问题都在你本机、好排查；妙搭的问题在平台上，两眼一抹黑。
+
 ---
 
-## 〇、已完成的改版与接手说明
+## 〇、模板包含什么
 
-工作台以 React、Semi Design、NestJS 和 PostgreSQL 实现，功能布局参考若依。
+工作台以 React、Semi Design、NestJS 和 PostgreSQL 实现，功能布局参考若依。clone 下来就是一个能登录、能管人、能配权限的完整后台骨架，业务模块往里加即可。
 
 | 模块 | 当前能力 | 改动入口 |
 |---|---|---|
@@ -64,7 +73,7 @@ npm run dev          # 本地开发（妙搭开发态）
 
 起步要改 3 个地方：
 
-1. `.release.json` 的 `appId` → 换成你的妙搭应用 ID（`lark-cli apps list` 可查）
+1. `.release.json` 的 `appId` → 换成你的妙搭应用 ID（`lark-cli apps +list` 可查，注意是 `+list` 不是 `list`）
 2. `migrations/` → 按文件名执行现有迁移，从 `0005_xxx.sql` 开始追加业务迁移
 3. `server/app.module.ts` 的 `business-modules` 区块 → 注册你的业务模块（**不注册的话接口会被前端兜底路由接走**，见第六节第 10 条）
 
@@ -110,7 +119,7 @@ PASSWORD_MODE=fixed
 
 ### Windows PowerShell 预览
 
-上次本地预览使用工作区内已有的 `.local-verify.env` 和本地 PostgreSQL，默认在 `3101` 查看。新环境可以使用按上节配置的 `.env`。含本地密码或连接串的配置文件不要随交接材料分发。
+如果你在 Windows 上想用 `.local-verify.env` 这种方式做本地预览（**这个文件是本地私有的，仓库里没有**，`.gitignore` 已用 `*.env` 排除），注意里面存的是连接串和口令，不要提交、也不要随交接材料分发。用自己的配置就按上一节写 `.env`。
 
 ```powershell
 npm run type:check
@@ -130,6 +139,85 @@ node --env-file=.local-verify.env dist/server/main.js
 
 ## 二、双发布怎么用
 
+### 2.1 先接线：配置你自己的飞书妙搭
+
+先说清一件事：**这个模板里没有任何写死的妙搭密钥**。`.release.json` 里的 `appId` 是占位符 `REPLACE_WITH_YOUR_MIAODA_APP_ID`，代码里也没有 `app_secret` 之类的东西。
+
+所谓"配置妙搭 KEY"，实际只有三样东西要落地：**appId、本机 lark-cli 的授权、平台侧环境变量**。
+
+#### ① 确认 lark-cli 已装并授权
+
+妙搭的发版、建库、环境变量全靠在命令行里调 `lark-cli`。先确认它可用：
+
+```bash
+lark-cli --version      # 没装的话按飞书妙搭开发者文档装一个
+lark-cli auth status    # 看是否已登录
+```
+
+没登录就跑 `lark-cli auth login`，它会走设备码流程（终端给一个码，浏览器里确认一下）。
+
+登录后 `lark-cli auth status` 能看到 `appId`（这是 **lark-cli 自己的应用 ID**，不是你的业务应用 ID，别搞混）。
+
+#### ② 拿到你的业务 appId
+
+```bash
+# 列出你账号能看到的妙搭应用，找 app_id 字段
+lark-cli apps +list
+
+# 没有现成的就新建一个全栈应用
+lark-cli apps +create --name "我的应用" --app-type full_stack --description "一句话描述"
+```
+
+> `--app-type` 选 `full_stack`（前后端一体）。模板是 NestJS + React，选 `html` 或 `frontend` 都跑不了后端。
+> 命令是 `+list` 不是 `list`，写错了会报 `unknown subcommand`。
+
+#### ③ 写进 `.release.json`
+
+```json
+{
+  "platform": "miaoda",
+  "appId": "app_你的应用ID",
+  "branch": "sprint/default",
+  "bundle": "dist/client"
+}
+```
+
+`branch` **必须是 `sprint/default`**——妙搭只认这个分支，推 master / main 线上不会动。这是最容易踩的坑。
+
+#### ④ 把 git remote 指到你的妙搭仓库
+
+发版链路里 `release.sh` 会执行 `git push origin HEAD:sprint/default`，所以 `origin` 必须指向你的妙搭应用仓库。
+
+```bash
+# 给指定应用初始化 git 凭据（URL 级的 helper，不影响别的仓库）
+lark-cli apps +git-credential-init --app-id app_你的应用ID
+lark-cli apps +git-credential-list          # 确认已配置，会带出仓库地址
+
+git remote -v                               # 确认 origin 指向该地址
+```
+
+想直接从零拉一份应用骨架，用 `lark-cli apps +init --app-id app_xxx --dir ./myapp`。
+
+#### ⑤ 平台侧环境变量（按需）
+
+妙搭模式的身份和数据库由平台注入，**不需要**配 `DATABASE_URL`、`JWT_SECRET`、`LOGIN_PASSWORD`——这三个是独立模式才用的。
+
+只有你自己的业务变量要往平台上放：
+
+```bash
+lark-cli apps +env-list --app-id app_xxx                        # 查看当前变量
+lark-cli apps +env-set  --app-id app_xxx --key FOO --value bar  # 设置（默认 dev 环境）
+lark-cli apps +env-set  --app-id app_xxx --environment online \
+          --key FOO --value bar --yes                           # 发到线上环境，需 --yes
+lark-cli apps +env-pull --app-id app_xxx                        # 拉到本地 .env.local 供开发用
+```
+
+> 线上库**禁 DDL**：建表改表只能在 dev 环境做，再 `lark-cli apps +db-env-diff` 预览、`+db-env-migrate` 发布。种子数据不会跟着迁移，要单独用 DML 插。
+
+---
+
+### 2.2 发布命令
+
 一个命令切两套，全程参数式，不需要交互式菜单（AI / 运维都能直接调）：
 
 ```bash
@@ -141,6 +229,9 @@ npm run deploy -- --target=miaoda --dry-run
 
 # 打普通服务器部署包到 release/server/
 npm run deploy -- --target=server
+
+# 看完整参数
+npm run deploy -- --help
 ```
 
 两条链路分别做什么：
@@ -150,7 +241,35 @@ npm run deploy -- --target=server
 | miaoda | `deploy.js` → `release.sh`（质检 → `git push origin HEAD:sprint/default` → `lark-cli apps +release-create` → `+release-get` 轮询） | 妙搭线上正式版 |
 | server | `deploy.js` → `build-standalone.sh`（精简构建 → 组装 dist → 生成 Dockerfile / docker-compose / .env.example / start.sh） | `release/server/` 独立包 |
 
-> **妙搭只认 `sprint/default` 分支**。推 master / main 不会生效，这是踩过的坑。
+**只 push 不发布 = 线上永远不变。** 这是本项目踩过最多的坑：`git push` 成功只说明代码进了仓库，必须等 `+release-create` 返回 releaseId、`+release-get` 轮询到发布成功，线上才真的换了。
+
+---
+
+### 2.3 打包注意事项
+
+两个目标各有各的雷，动手前扫一眼。
+
+#### 发妙搭（`--target=miaoda`）
+
+| 注意 | 说明 |
+|---|---|
+| 分支只能是 `sprint/default` | 推 main / master 不会生效，且不会报错，静默失败 |
+| `--reason` 必填 | 不带会被拦下；这个值会写进发布记录的 apply-reason |
+| 质检不过会阻断 | 质检脚本按你项目实际的门禁调整（`scripts/release.sh` 里第 1 步）；应急可用 `--skip-gate` |
+| 线上禁 DDL | 表结构变更走 dev → `+db-env-diff` → `+db-env-migrate`，不要指望启动时自动建表 |
+| 前端 env 白名单 | 只能用 `MIAODA_BUILD_TARGET`，自造 `VITE_*` 会被编译成 `{}.XXX`，运行时直接崩 |
+
+#### 打独立包（`--target=server`）
+
+| 注意 | 说明 |
+|---|---|
+| 依赖必须显式声明 | 新增第三方库要写进 `package.json` 的 `dependencies`。只靠传递依赖的话，独立包 `npm install` 后会 module not found（`postgres`、`jsonwebtoken` 就是这么踩过的） |
+| 构建产物路径 | 精简构建后入口 HTML 在 `dist/client/client/index.html`（多套一层 `client/`），静态目录别指到 `dist/client` 根 |
+| Windows 下别直接 `npm run build:*` | 那两条脚本是 Unix 写法 `NODE_ENV=production xxx`，cmd 不认。用 Git Bash，或先 `export NODE_ENV=production` 再跑 `npx nest build` / `npx vite build` |
+| 裸 node 不读 `.env` | 必须 `node --env-file=.env dist/server/main.js`（Node ≥ 20.6），或者用包里的 `start.sh`。直接 `node dist/server/main.js` 会缺配置起不来 |
+| `.env` 不要入库 | 本地验证用的 `.local-verify.env`、部署用的 `release/server/.env` 都已在 `.gitignore` 里，别手动 `git add -f` |
+| 迁移要手动跑 | 模板不自带自动迁移器，部署包里 `migrations/*.sql` 按文件名顺序执行；全部幂等，重复跑安全 |
+| 密钥必须换 | `JWT_SECRET`、`LOGIN_PASSWORD`、`POSTGRES_PASSWORD` 上生产前不能还是 `change_me` |
 
 ---
 

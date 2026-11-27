@@ -28,7 +28,7 @@ while [ $# -gt 0 ]; do
 done
 
 if [ "$APP_ID" = "REPLACE_WITH_YOUR_MIAODA_APP_ID" ]; then
-  echo "请先把 .release.json 的 appId 换成你的妙搭应用 ID（lark-cli apps list 可查）。"
+  echo "请先把 .release.json 的 appId 换成你的妙搭应用 ID（lark-cli apps +list 可查，注意是 +list）。"
   exit 2
 fi
 
