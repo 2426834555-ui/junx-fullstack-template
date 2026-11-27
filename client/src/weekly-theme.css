@@ -1,0 +1,1089 @@
+/* Hallmark stamp: custom direction (vben-style console), genre modern-minimal, app screen.
+   Critique: the client's own habit is Feishu/Ant-style admin — neutral canvas, white surfaces,
+   one blue signal, 6px corners, dense tables. No decorative texture, no warm paper.
+
+   2026-11 换皮（对齐 shadcn-admin 的现代克制风）：
+   - 令牌重定为中性微冷灰 + 近黑主色（蓝色降级为链接/信息色），
+     视觉重心从"蓝得发亮"回到"内容本身"。
+   - 圆角 8 → 12，阴影只在交互时出现，静止态只有 1px 描边。
+   - 全局加一层克制的动效（入场、悬停、按压、弹窗），尊重 reduce-motion。
+   - 补上此前缺失的 --ok / wk-icon-btn / wk-strong / wk-tab。
+   想换回蓝色主色：只改 --primary / --primary-btn 两个值即可。 */
+
+:root {
+  /* 全部用 hex / rgba：飞书内嵌 webview 内核版本不可控，
+     oklch() 需要 Chrome 111+、color-mix() 同理，不支持时颜色会整体失效。
+     宁可保守，不赌环境。 */
+
+  /* ---- 画布与层次 ---- */
+  --canvas: #f8f9fb;
+  --surface: #ffffff;
+  --surface-2: #f6f7f9;
+  --surface-3: #eef0f4;
+
+  /* ---- 描边 ---- */
+  --line: #e7e9ee;
+  --line-strong: #d7dbe2;
+
+  /* ---- 文字 ---- */
+  --text: #171d2b;
+  --text-2: #4b5566;
+  --text-3: #6b7789;
+  /* 覆盖 tailwind-theme.css 里的 --muted：那是面底色，不是文字色。
+     之前误用它做次要文字，导致年度目标、空状态说明等在白底上几乎不可见 */
+  --muted: #4b5566;
+
+  /* ---- 主色：近黑做主行动，蓝色只做信号 ---- */
+  --primary: #1b2431;
+  --primary-ink: #1b2431;
+  --primary-hover: #2c3a4d;
+  --primary-active: #121a26;
+  --primary-soft: #f4f5f8;
+  --primary-line: #dcdfe6;
+  --primary-btn: #1b2431;
+  --primary-btn-hover: #2c3a4d;
+  --on-primary: #ffffff;
+  --info: #2563eb;
+  --info-soft: #eff4ff;
+
+  /* ---- 语义色 ---- */
+  --ok: #16a34a;
+  --ok-ink: #15803d;
+  --ok-soft: #f2fbf5;
+  --ok-line: #bfe8cd;
+  --success: #16a34a;
+  --warn: #f59e0b;
+  --warn-ink: #b45309;
+  --warn-soft: #fffaf0;
+  --warn-line: #fde3b3;
+  --danger: #dc2626;
+  --danger-ink: #b42318;
+  --danger-soft: #fef3f2;
+  --danger-line: #fbd5d1;
+
+  --veil: rgba(23, 29, 43, 0.44);
+  /* 全透明版，用于只对遮罩底色做透明度动画（不碰元素 opacity，
+     否则遮罩里的弹窗面板会被父级 opacity 一起带透明） */
+  --veil-0: rgba(23, 29, 43, 0);
+  --focus: #2563eb;
+
+  /* ---- 形状与阴影 ---- */
+  --radius: 12px;
+  --radius-sm: 8px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+  --shadow-1: 0 1px 2px rgba(17, 24, 39, 0.04);
+  --shadow-hover: 0 2px 4px rgba(17, 24, 39, 0.04), 0 8px 24px rgba(17, 24, 39, 0.06);
+  --shadow-2: 0 12px 32px rgba(17, 24, 39, 0.14), 0 2px 8px rgba(17, 24, 39, 0.06);
+  --shadow-up: 0 -1px 4px rgba(17, 24, 39, 0.05);
+
+  /* ---- 字体 ---- */
+  --font-body: 'LarkHackSafariFont', 'LarkEmojiFont', -apple-system, BlinkMacSystemFont,
+    'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', Arial,
+    sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* ---- 动效 ---- */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.3, 0.64, 1);
+  --dur-1: 140ms;
+  --dur-2: 220ms;
+  --dur-3: 340ms;
+}
+
+body.wk,
+body.wk * { box-sizing: border-box; }
+
+body.wk {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+.wk h1, .wk h2, .wk h3, .wk h4 {
+  margin: 0;
+  font-weight: 600;
+  color: var(--text);
+  letter-spacing: -0.011em;
+  text-wrap: balance;
+}
+
+/* ================= 动效基元 ================= */
+@keyframes wk-rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes wk-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes wk-pop {
+  from { opacity: 0; transform: translateY(8px) scale(0.985); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes wk-shimmer {
+  from { background-position: -200% 0; }
+  to   { background-position: 200% 0; }
+}
+
+.wk-app {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  /* dvh：移动端地址栏收起/展开时不会多出空白，不支持时回落到 vh */
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+/* ================= 侧边栏 ================= */
+.wk-side {
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+  padding: 18px 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.wk-brand { padding: 0 8px 16px; border-bottom: 1px solid var(--line); }
+.wk-brand-name {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--text);
+}
+.wk-brand-sub { color: var(--text-3); font-size: 11.5px; margin-top: 3px; letter-spacing: 0.01em; }
+
+/* ---- 两级导航：一级 = 可折叠分组标题，二级 = 竖线缩进的条目 ---- */
+.wk-menu { display: flex; flex-direction: column; gap: 6px; }
+
+.wk-nav-group { min-width: 0; }
+
+.wk-nav-group-head {
+  display: flex; align-items: center; gap: 8px;
+  width: 100%; height: 34px; padding: 0 8px;
+  border: 0; border-radius: var(--radius-sm);
+  background: transparent;
+  font: 600 13px var(--font-body); color: var(--text);
+  text-align: left; cursor: pointer;
+  transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
+}
+.wk-nav-group-head:hover { background: var(--surface-2); }
+.wk-nav-group-head > svg:first-child { flex: none; color: var(--text-2); }
+.wk-nav-group[data-current="true"] .wk-nav-group-head > svg:first-child { color: var(--text); }
+.wk-nav-group-name {
+  flex: 1; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* 数量：一眼看出这一组下面有几个页面，也顺便把"这是分类"讲清楚 */
+.wk-nav-group-count {
+  flex: none;
+  font-size: 11px; font-weight: 500; color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  transition: color var(--dur-1) var(--ease-out);
+}
+.wk-nav-group[data-current="true"] .wk-nav-group-count { color: var(--text-2); }
+.wk-nav-chevron {
+  flex: none; color: var(--text-3);
+  transition: transform 260ms var(--ease-out), color var(--dur-1) var(--ease-out);
+}
+.wk-nav-group.is-open .wk-nav-chevron { transform: rotate(180deg); }
+.wk-nav-group-head:hover .wk-nav-chevron { color: var(--text-2); }
+.wk-nav-group-head:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* 展开 / 收起：grid-template-rows 0fr ↔ 1fr，纯 CSS 拿到高度过渡，不依赖额外依赖 */
+.wk-nav-group-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 280ms var(--ease-out);
+}
+.wk-nav-group.is-open .wk-nav-group-body { grid-template-rows: 1fr; }
+
+.wk-nav-group-inner {
+  min-height: 0;
+  overflow: hidden;
+  display: flex; flex-direction: column; gap: 1px;
+  margin-left: 15px; padding: 2px 0 2px 11px;
+  border-left: 1px solid var(--line);
+  /* 兜底：若内核不支持 grid-template-rows 的 fr 插值（老 webview），
+     高度会瞬时跳到终点，这里再用一次淡入保证"不是硬切" */
+  opacity: 1;
+  transition: opacity 180ms var(--ease-out);
+}
+.wk-nav-group:not(.is-open) .wk-nav-group-inner { opacity: 0; }
+
+.wk-menu-item {
+  position: relative;
+  display: flex; align-items: center;
+  height: 32px; padding: 0 10px; border-radius: 7px;
+  font-size: 13px; color: var(--text-2); text-decoration: none;
+  transition: color var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out);
+}
+.wk-menu-item:hover { background: var(--surface-2); color: var(--text); }
+.wk-menu-item[data-active="true"] {
+  background: var(--surface-3);
+  color: var(--text);
+  font-weight: 500;
+}
+/* 选中指示条压在那条竖线上：视觉上像是竖线在当前位置变粗 */
+.wk-menu-item[data-active="true"]::before {
+  content: "";
+  position: absolute; left: -12px; top: 8px; bottom: 8px;
+  width: 2px; border-radius: 0 2px 2px 0;
+  background: var(--text);
+  animation: wk-fade var(--dur-2) var(--ease-out);
+}
+.wk-menu-item:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.wk-side-foot {
+  margin-top: auto; padding: 14px 10px 0;
+  border-top: 1px solid var(--line);
+  color: var(--text-3); font-size: 11.5px;
+  word-break: break-word;
+}
+
+/* ================= 顶栏 ================= */
+.wk-topbar {
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  height: 60px; padding: 0 28px;
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: saturate(1.6) blur(12px);
+  -webkit-backdrop-filter: saturate(1.6) blur(12px);
+  border-bottom: 1px solid var(--line);
+}
+.wk-page-title { font-size: 17px; font-weight: 600; letter-spacing: -0.015em; }
+.wk-page-sub { color: var(--text-3); font-size: 12.5px; margin-top: 1px; }
+
+.wk-content {
+  padding: 24px 28px 40px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  align-content: start;
+  overflow-y: auto;
+  min-height: 0;
+  width: 100%;
+  /* 不做 max-width 居中：console 类后台的表格列本来就多，
+     一旦限宽，宽屏上左右空出大片灰边，内容反而被挤窄。
+     如果以后要限，只能是 1920 这种量级，不要低于 1600。 */
+  max-width: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+/* 内容区细滚动条（WebKit）：默认 15px 灰条是"呆板感"的一大来源 */
+.wk-content::-webkit-scrollbar,
+.wk-scroll::-webkit-scrollbar,
+.wk-side::-webkit-scrollbar,
+.wk-grid-wrap::-webkit-scrollbar { width: 10px; height: 10px; }
+.wk-content::-webkit-scrollbar-thumb,
+.wk-scroll::-webkit-scrollbar-thumb,
+.wk-side::-webkit-scrollbar-thumb,
+.wk-grid-wrap::-webkit-scrollbar-thumb {
+  background: var(--line-strong); border-radius: 999px;
+  border: 3px solid transparent; background-clip: content-box;
+}
+.wk-content::-webkit-scrollbar-thumb:hover,
+.wk-grid-wrap::-webkit-scrollbar-thumb:hover { background: var(--text-3); background-clip: content-box; }
+.wk-content::-webkit-scrollbar-track,
+.wk-scroll::-webkit-scrollbar-track,
+.wk-grid-wrap::-webkit-scrollbar-track { background: transparent; }
+
+/* 路由切换时整块内容重挂载，这里给各级子元素一个错峰的入场 */
+.wk-content > * { animation: wk-rise var(--dur-3) var(--ease-out) both; }
+.wk-content > *:nth-child(1) { animation-delay: 0ms; }
+.wk-content > *:nth-child(2) { animation-delay: 40ms; }
+.wk-content > *:nth-child(3) { animation-delay: 80ms; }
+.wk-content > *:nth-child(4) { animation-delay: 120ms; }
+.wk-content > *:nth-child(n + 5) { animation-delay: 150ms; }
+
+/* ================= 卡片 ================= */
+.wk-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-1);
+  transition: box-shadow var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out);
+}
+
+.wk-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 16px; }
+.wk-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.wk-spacer { margin-left: auto; }
+
+/* ================= 表单控件 ================= */
+.wk-field { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); }
+.wk-select, .wk-input {
+  font: 400 13.5px var(--font-body); color: var(--text); background: var(--surface);
+  border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
+  padding: 0 12px; height: 36px; min-width: 120px;
+  transition: border-color var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out),
+    background-color var(--dur-1) var(--ease-out);
+}
+.wk-input--num { font-variant-numeric: tabular-nums; text-align: right; width: 104px; min-width: 0; }
+.wk-select:hover, .wk-input:hover { border-color: var(--text-3); background: var(--surface-2); }
+.wk-select:focus-visible, .wk-input:focus-visible, .wk-textarea:focus-visible {
+  outline: none; border-color: var(--text); background: var(--surface);
+  box-shadow: 0 0 0 3px rgba(17, 24, 39, 0.08);
+}
+
+.wk-textarea {
+  font: 400 13.5px var(--font-body); color: var(--text); background: var(--surface);
+  border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
+  padding: 10px 12px; width: 100%; min-height: 92px; resize: vertical;
+  transition: border-color var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out);
+}
+
+/* ================= 按钮 ================= */
+.wk-btn {
+  appearance: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+  gap: 6px; height: 36px; padding: 0 14px; border-radius: var(--radius-sm);
+  border: 1px solid var(--line-strong); background: var(--surface); color: var(--text);
+  font: 500 13.5px var(--font-body); white-space: nowrap;
+  transition: color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out),
+    background-color var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out),
+    transform var(--dur-1) var(--ease-spring);
+}
+.wk-btn:hover { border-color: var(--text-3); background: var(--surface-2); }
+.wk-btn:active { transform: scale(0.975); }
+.wk-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.wk-btn--primary {
+  background: var(--primary-btn); border-color: var(--primary-btn); color: var(--on-primary);
+  box-shadow: 0 1px 2px rgba(17, 24, 39, 0.16);
+}
+.wk-btn--primary:hover {
+  background: var(--primary-btn-hover); border-color: var(--primary-btn-hover); color: var(--on-primary);
+  box-shadow: 0 4px 12px rgba(17, 24, 39, 0.18);
+}
+.wk-btn--primary:active { background: var(--primary-active); border-color: var(--primary-active); }
+.wk-btn--quiet { border-color: transparent; background: transparent; color: var(--text-2); padding: 0 10px; }
+.wk-btn--quiet:hover { background: var(--surface-3); color: var(--text); border-color: transparent; }
+.wk-btn--danger { color: var(--danger); border-color: transparent; background: transparent; }
+.wk-btn--danger:hover { background: var(--danger-soft); border-color: var(--danger-line); }
+.wk-btn[disabled] {
+  opacity: 1; cursor: not-allowed; background: var(--surface-2);
+  border-color: var(--line); color: var(--text-3); transform: none; box-shadow: none;
+}
+
+/* 图标按钮（此前 tsx 里在用但没定义） */
+.wk-icon-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; padding: 0; flex: none;
+  border: 0; border-radius: var(--radius-sm); background: transparent;
+  color: var(--text-3); cursor: pointer; font-size: 16px; line-height: 1;
+  transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
+}
+.wk-icon-btn:hover { background: var(--surface-3); color: var(--text); }
+.wk-icon-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.wk-strong { font-weight: 600; color: var(--text); }
+
+/* ================= 表格 ================= */
+/* ================= 表格 =================
+   全站只有一套表观：表头浅底、单元格四周都描边、数字右对齐。
+   .wk-ledger 是业务明细表，.wk-grid 是密集网格表，差别只在列宽策略与滚动。 */
+.wk-ledger {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+  /* 自动布局：列宽贴合内容，剩余空间按内容比例分配，不会出现"中间空一大块" */
+  table-layout: auto;
+}
+.wk-ledger th {
+  font-weight: 500; color: var(--text-2); text-align: left; white-space: nowrap;
+  padding: 9px 12px; background: var(--surface-2);
+  border-bottom: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  font-size: 12.5px;
+}
+.wk-ledger td {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  color: var(--text);
+}
+/* 最后一列不画右边框，否则会和卡片边缘叠成双线 */
+.wk-ledger th:last-child,
+.wk-ledger td:last-child,
+.wk-grid th:last-child,
+.wk-grid td:last-child { border-right: 0; }
+
+.wk-ledger tbody tr { transition: background-color var(--dur-1) var(--ease-out); }
+.wk-ledger tbody tr:hover td { background: var(--surface-2); }
+.wk-ledger tbody tr:last-child td { border-bottom: 0; }
+/* 表头跟着数值列右对齐，否则数字右对齐、标题左对齐，一眼就歪 */
+.wk-ledger th.wk-num { text-align: right; }
+/* 数值列和操作列贴合内容（width:1% 是让它收缩到最小可用宽度的写法），
+   否则自动布局会把多余宽度平摊给每一列，一个数字也占 200px，
+   中间就出现大段空白。剩余宽度由文字列按比例分担。 */
+.wk-ledger th.wk-num,
+.wk-ledger td.wk-num,
+.wk-ledger th:last-child,
+.wk-ledger td:last-child { width: 1%; white-space: nowrap; }
+.wk-num { font-variant-numeric: tabular-nums; text-align: right; letter-spacing: -0.01em; }
+.wk-name { font-weight: 500; color: var(--text); }
+.wk-unit { color: var(--text-3); font-size: 12px; margin-left: 4px; }
+
+.wk-scroll { overflow-x: auto; }
+.wk-sticky { position: sticky; left: 0; background: var(--surface); z-index: 1; }
+.wk-ledger tbody tr:hover .wk-sticky { background: var(--surface-2); }
+
+/* ================= 标签 ================= */
+.wk-chip {
+  display: inline-flex; align-items: center; font-size: 11.5px; line-height: 20px; padding: 0 8px;
+  border-radius: var(--radius-pill); background: var(--surface-3); color: var(--text-2);
+  margin-left: 8px; font-weight: 500;
+}
+.wk-chip--month { background: var(--primary-soft); color: var(--primary-ink); }
+.wk-chip--quarter { background: var(--warn-soft); color: var(--warn-ink); }
+
+/* ================= 提示条 ================= */
+.wk-banner {
+  border: 1px solid var(--primary-line); background: var(--primary-soft); color: var(--text-2);
+  border-radius: var(--radius-sm); padding: 10px 14px; font-size: 13px;
+  animation: wk-rise var(--dur-2) var(--ease-out);
+}
+.wk-banner--bad { border-color: var(--danger-line); background: var(--danger-soft); color: var(--danger-ink); }
+.wk-banner--warn { border-color: var(--warn-line); background: var(--warn-soft); color: var(--warn-ink); }
+.wk-banner--ok { border-color: var(--ok-line); background: var(--ok-soft); color: var(--ok-ink); }
+
+.wk-note { color: var(--text-3); font-size: 12px; margin: 10px 0 0; line-height: 1.6; }
+.wk-section-title {
+  font-size: 14.5px; font-weight: 600; color: var(--text);
+  margin: 0 0 8px; letter-spacing: -0.01em;
+}
+/* 二级小标题（「其他补充」常显区，不再折叠） */
+.wk-subsection-title {
+  font-size: 13px; font-weight: 600; color: var(--text-2);
+  margin: 22px 0 10px; letter-spacing: -0.01em;
+}
+/* 折叠区标题（此前 tsx 里在用但没定义） */
+.wk-tab {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 13px; font-weight: 500; color: var(--text-2);
+  list-style: none; cursor: pointer;
+  transition: color var(--dur-1) var(--ease-out);
+}
+.wk-tab::-webkit-details-marker { display: none; }
+.wk-tab:hover { color: var(--text); }
+
+/* ================= KPI ================= */
+.wk-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(186px, 1fr));
+  gap: 16px;
+}
+.wk-kpi {
+  position: relative;
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow-1);
+  transition: box-shadow var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out),
+    transform var(--dur-2) var(--ease-out);
+  animation: wk-rise var(--dur-3) var(--ease-out) both;
+}
+.wk-kpi-grid > .wk-kpi:nth-child(1) { animation-delay: 20ms; }
+.wk-kpi-grid > .wk-kpi:nth-child(2) { animation-delay: 60ms; }
+.wk-kpi-grid > .wk-kpi:nth-child(3) { animation-delay: 100ms; }
+.wk-kpi-grid > .wk-kpi:nth-child(4) { animation-delay: 140ms; }
+.wk-kpi-grid > .wk-kpi:nth-child(n + 5) { animation-delay: 170ms; }
+.wk-kpi:hover {
+  transform: translateY(-1px);
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-hover);
+}
+.wk-kpi-label { font-size: 12.5px; color: var(--text-3); letter-spacing: 0.005em; }
+.wk-kpi-value {
+  font-size: 30px; line-height: 1.2; font-weight: 600; margin-top: 8px;
+  font-variant-numeric: tabular-nums; letter-spacing: -0.025em; color: var(--text);
+}
+.wk-kpi-hint { font-size: 11.5px; color: var(--text-3); margin-top: 6px; }
+
+/* ================= 列表 ================= */
+.wk-list { display: flex; flex-direction: column; }
+.wk-list-row {
+  display: flex; align-items: center; gap: 12px; padding: 12px 16px;
+  border-bottom: 1px solid var(--line); font-size: 13px;
+  transition: background-color var(--dur-1) var(--ease-out);
+}
+.wk-list-row:last-child { border-bottom: 0; }
+.wk-list-row:hover { background: var(--surface-2); }
+.wk-dot { width: 6px; height: 6px; border-radius: var(--radius-pill); background: var(--warn); flex: none; }
+.wk-dot--idle { background: var(--line-strong); }
+
+/* ================= 叙述字段网格 ================= */
+.wk-textgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.wk-textcard {
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius); padding: 14px 16px 16px;
+  transition: border-color var(--dur-2) var(--ease-out);
+}
+.wk-textcard:focus-within { border-color: var(--line-strong); }
+.wk-textcard label { display: block; font-size: 12.5px; color: var(--text-2); margin-bottom: 8px; }
+
+/* ================= 弹窗 ================= */
+.wk-overlay--top { z-index: 320; }
+
+.wk-overlay {
+  position: fixed; inset: 0; z-index: 100;
+  /* 基础样式写"起始态"（全透明），动画只负责走向终态 + forwards 保持。
+     若反过来（基础=全黑、动画从透明开始），浏览器首帧若还没应用动画，
+     会先按基础样式画一帧满强度遮罩，再跳回透明重来 —— 这就是"遮罩闪一下" */
+  background-color: var(--veil-0);
+  /* 不用 backdrop-filter：整屏模糊在淡入的每一帧都要重算，
+     在数据密集的页面上会掉帧，飞书内嵌 webview 上尤其明显 */
+  display: flex; align-items: flex-start; justify-content: center;
+  padding: 64px 16px 32px; overflow: auto;
+  /* 只让遮罩底色透明度过渡：面板是它的子元素，若动画 opacity，
+     面板会跟着父级一起变透明，前 150ms 能看穿到背后的表格 */
+  animation: wk-veil-in 110ms var(--ease-out) forwards;
+}
+@keyframes wk-veil-in {
+  from { background-color: var(--veil-0); }
+  to { background-color: var(--veil); }
+}
+.wk-modal {
+  width: 100%; max-width: 720px; background: var(--surface);
+  border-radius: var(--radius-lg); box-shadow: var(--shadow-2);
+  display: flex; flex-direction: column; max-height: calc(100vh - 96px);
+  /* 面板只做位移 + 缩放，不做透明度淡入：
+     整块淡入的前 150ms 能透过白色面板看到背后的表格，视觉上就是"闪一下" */
+  animation: wk-modal-in 200ms var(--ease-out);
+}
+@keyframes wk-modal-in {
+  from { transform: translateY(8px) scale(0.985); }
+  to { transform: translateY(0) scale(1); }
+}
+/* 关闭：遮罩和面板一起淡出，别硬切（时长与 Modal.tsx 的 EXIT_MS 对齐） */
+.wk-overlay--closing { animation: wk-veil-out 150ms var(--ease-out) forwards; background-color: var(--veil); }
+.wk-overlay--closing .wk-modal { animation: wk-modal-out 150ms var(--ease-out) forwards; }
+@keyframes wk-veil-out {
+  from { background-color: var(--veil); }
+  to { background-color: var(--veil-0); }
+}
+@keyframes wk-modal-out {
+  to { transform: translateY(6px) scale(0.99); opacity: 0; }
+}
+.wk-modal-head {
+  display: flex; align-items: center; gap: 12px;
+  padding: 18px 24px; border-bottom: 1px solid var(--line);
+}
+.wk-modal-title { font-size: 15.5px; font-weight: 600; letter-spacing: -0.01em; }
+.wk-modal-body { padding: 20px 24px; overflow: auto; display: grid; gap: 16px; }
+.wk-modal-foot {
+  display: flex; align-items: center; gap: 8px; justify-content: flex-end;
+  padding: 14px 24px; border-top: 1px solid var(--line); background: var(--surface-2);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+.wk-modal-close {
+  margin-left: auto; width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center;
+  border: 0; background: transparent; color: var(--text-3); cursor: pointer;
+  border-radius: var(--radius-sm); font-size: 16px;
+  transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
+}
+.wk-modal-close:hover { background: var(--surface-3); color: var(--text); }
+
+/* 加载态：把"正在汇总…"这类纯文字换成带呼吸感的提示 */
+.wk-loading {
+  display: inline-flex; align-items: center; gap: 8px;
+  color: var(--text-3); font-size: 13px;
+}
+.wk-loading::before {
+  content: ""; width: 14px; height: 14px; border-radius: 50%;
+  border: 2px solid var(--line-strong); border-top-color: var(--text-2);
+  animation: wk-spin 700ms linear infinite;
+}
+@keyframes wk-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .wk-btn { transition: none; }
+  .wk-content > *,
+  .wk-kpi,
+  .wk-banner,
+  .wk-overlay,
+  .wk-overlay--closing,
+  .wk-overlay--closing .wk-modal,
+  .wk-modal,
+  .wk-issue,
+  .wk-pass,
+  .wk-menu-item[data-active="true"]::before,
+  .wk-loading::before { animation: none !important; }
+  /* 关掉动画后必须把遮罩补回常色：基础样式是"全透明"（防首帧闪），
+     直接 animation:none 会让遮罩彻底不显示 */
+  .wk-overlay { background-color: var(--veil) !important; }
+  .wk-overlay--closing { background-color: var(--veil-0) !important; }
+  /* 减动效下保留"变了"的提示，但改成静态底色，不做闪烁 */
+  .wk-flash { animation: none !important; background-color: rgba(37, 99, 235, 0.1); }
+  .wk-btn:active,
+  .wk-kpi:hover { transform: none; }
+}
+
+/* ================= 移动端（≤860px）：业务部门用手机填报 ================= */
+@media (max-width: 860px) {
+  .wk-app {
+    grid-template-columns: minmax(0, 1fr);
+    /* 顶栏 auto + 内容 1fr：不给行模板时第二个子元素高度按内容算，
+       里面 .wk-content 的 overflow-y 就失效，整页会被 overflow:hidden 裁掉 */
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  /* 顶栏：品牌 + 菜单合并成一条横向可滑的导航 */
+  .wk-side {
+    position: static; height: auto; flex-direction: row; align-items: center;
+    gap: 12px; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--line);
+    overflow-x: auto; overflow-y: hidden;
+  }
+  .wk-brand { border-bottom: 0; padding: 0; flex: none; }
+  .wk-brand-sub { display: none; }
+  .wk-brand-name { font-size: 15px; letter-spacing: -0.01em; }
+  .wk-side-foot { display: none; }
+  .wk-menu {
+    flex-direction: row; flex-wrap: nowrap; gap: 4px;
+    flex: 1; min-width: 0;
+    overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  .wk-menu::-webkit-scrollbar { display: none; }
+  /* 手机上不做折叠：分组标题退成一个小分隔，条目平铺进同一条横向列表 */
+  .wk-nav-group { display: contents; }
+  .wk-nav-group-head {
+    width: auto; height: 32px; padding: 0 8px; gap: 6px;
+    pointer-events: none; background: transparent;
+    font-size: 12px; font-weight: 600; color: var(--text-3);
+  }
+  .wk-nav-group-head > svg:first-child,
+  .wk-nav-chevron,
+  .wk-nav-group-count { display: none; }
+  .wk-nav-group-body { display: contents; }
+  .wk-nav-group-inner { display: contents; }
+  .wk-menu-item { flex: none; white-space: nowrap; padding: 0 12px; height: 32px; font-size: 13px; }
+  .wk-menu-item[data-active="true"]::before { display: none; }
+
+  .wk-topbar {
+    height: auto; padding: 12px 16px; flex-direction: column; align-items: flex-start; gap: 2px;
+    background: var(--surface);
+    backdrop-filter: none; -webkit-backdrop-filter: none;
+  }
+  .wk-page-title { font-size: 17px; }
+  .wk-page-sub { display: none; }
+
+  /* 底部留出固定提交栏 + iPhone 横条的高度 */
+  .wk-content {
+    padding: 12px 12px calc(84px + env(safe-area-inset-bottom));
+    gap: 12px;
+    max-width: none;
+  }
+
+  /* 触控目标 ≥ 40px；输入框 16px 防止 iOS 聚焦时页面自动放大 */
+  /* 巴/周选择：手机上竖排，下拉占满宽度（否则两个 select 的 120px 固有宽度会撑破 375px） */
+  .wk-bar { flex-direction: column; align-items: stretch; gap: 12px; }
+  /* 操作栏里的 select + 两个按钮在 390px 下会超出屏幕，允许换行并让下拉占满剩余宽度 */
+  .wk-bar .wk-spacer { width: 100%; flex-wrap: wrap; gap: 8px; }
+  .wk-bar .wk-spacer .wk-select { flex: 1 1 100%; min-width: 0; }
+  .wk-field { flex-direction: column; align-items: stretch; width: 100%; gap: 4px; }
+  .wk-field .wk-select,
+  .wk-field .wk-input { width: 100%; min-width: 0; }
+
+  .wk-btn { height: 40px; padding: 0 16px; font-size: 14px; }
+  .wk-input, .wk-select, .wk-textarea { font-size: 16px; }
+  .wk-input, .wk-select { height: 40px; }
+  .wk-btn--icon { height: 32px; }
+  .wk-icon-btn { width: 34px; height: 34px; }
+
+  /* 弹窗改全屏：560px 的居中面板在手机上会挤成一团 */
+  .wk-overlay { padding: 0; align-items: stretch; }
+  .wk-modal {
+    max-width: none !important;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100vh;
+    max-height: 100dvh;
+    border-radius: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .wk-modal-body { flex: 1; overflow-y: auto; padding: 16px; }
+  .wk-modal-head { padding: 12px 16px; }
+  .wk-modal-foot { padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); flex-wrap: wrap; }
+  .wk-modal-title { font-size: 15px; }
+
+  .wk-kpi { padding: 14px; }
+  .wk-kpi-value { font-size: 24px; }
+  /* 186px × 2 + gap 在 390px 宽下会超出屏幕，导致整页横向溢出、右侧内容被裁。
+     手机上把最小列宽收到 148px，保证两列并排仍留得住边距。 */
+  .wk-kpi-grid { grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); gap: 12px; }
+  .wk-bar .wk-spacer .wk-btn { flex: 1 1 auto; }
+}
+
+/* ================= 手机端卡片式布局（JSON 结构，桌面不用） ================= */
+.m-page { display: grid; gap: 12px; }
+
+/* 指标卡：填报表单与公示详情共用 */
+.m-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  padding: 14px;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  transition: box-shadow var(--dur-2) var(--ease-out);
+}
+/* 关键：grid 子项默认 min-width:auto，里面的横向滚动容器会把自己的内容宽度传给父级，
+   于是整张卡被撑到 800px+，整页横向溢出。必须逐层允许收缩。 */
+.m-card > * { min-width: 0; }
+.m-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.m-card-name { font-size: 15px; font-weight: 500; color: var(--text); }
+.m-card-unit { font-size: 12px; color: var(--text-3); margin-left: 4px; }
+
+.m-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 8px; }
+.m-kpi { display: grid; gap: 2px; min-width: 0; }
+/* 详情页 KPI 标签短（年度目标/累计/完成率/年度差异），4 列并排才放得下一屏 */
+.m-kpis--tight { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.m-kpis--tight .m-kpi-label { font-size: 10px; }
+.m-kpis--tight .m-kpi-value { font-size: 14px; }
+.m-kpi-label { font-size: 11px; color: var(--text-3); white-space: nowrap; }
+.m-kpi-value {
+  font-size: 16px; font-weight: 600; color: var(--text);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+  letter-spacing: -0.02em;
+  overflow: hidden; text-overflow: ellipsis;
+}
+
+.m-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.m-field { display: grid; gap: 8px; min-width: 0; }
+.m-field-label { font-size: 12px; color: var(--text-2); }
+.m-field-hint { font-size: 11px; color: var(--text-3); }
+
+/* 底部固定提交栏：fixed 比 sticky 稳，内容区已有 84px 底部留白 */
+.m-submitbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-top: 1px solid var(--line);
+  display: flex; gap: 8px; align-items: center;
+  box-shadow: var(--shadow-up);
+}
+.m-submitbar .wk-btn { flex: 1; }
+
+/* 公示：一级巴长列表 */
+.m-list { display: grid; gap: 8px; }
+.m-listcard {
+  display: flex; align-items: center; gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--surface); text-decoration: none; color: inherit;
+  transition: background-color var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-spring);
+}
+.m-listcard:active { background: var(--surface-2); transform: scale(0.99); }
+.m-avatar {
+  width: 40px; height: 40px; border-radius: 50%; flex: none;
+  display: grid; place-items: center;
+  background: var(--surface-3); color: var(--text);
+  font-size: 14px; font-weight: 600;
+}
+.m-listmeta { flex: 1; min-width: 0; }
+.m-listname { font-size: 15px; font-weight: 500; color: var(--text); }
+.m-listsub { font-size: 12px; color: var(--text-3); margin-top: 2px; }
+.m-chevron { color: var(--text-3); flex: none; font-size: 18px; line-height: 1; }
+
+/* 详情页：逐月数值横滑 */
+.m-months { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.m-month {
+  padding: 4px 0; border-radius: 8px; min-width: 0;
+  background: var(--surface-2); display: grid; gap: 2px; text-align: center;
+}
+.m-month-label { font-size: 10px; color: var(--text-3); white-space: nowrap; }
+.m-month-value { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text); }
+.m-month[data-empty="true"] .m-month-value { color: var(--line-strong); }
+
+/* 返回条 */
+.m-back {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 13px; color: var(--text-2); text-decoration: none;
+  padding: 8px 0;
+  transition: color var(--dur-1) var(--ease-out);
+}
+.m-back:hover { color: var(--text); }
+
+/* 全量公示表：列同周报模板，表头+首两列吸附，横向滚动 */
+.wk-grid-wrap { overflow: auto; max-height: calc(100vh - 220px); max-height: calc(100dvh - 220px); }
+/* 填报表：列少、页内不需要纵向滚动，宽度按列宽合计固定 */
+.wk-grid-wrap--fill { max-height: none; }
+
+.wk-grid {
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  /* 列宽由 colgroup 决定；width:100% 让窄表也能撑满卡片，
+     否则右侧会留一条没边框的空白（宽表由 min-width 兜底，仍可横向滚动） */
+  width: 100%;
+  min-width: 2480px;
+  font-size: 13px;
+}
+/* 修饰类必须放在基类之后：同优先级下 min-width 才会被正确覆盖 */
+.wk-grid--fill { min-width: 1112px; }
+/* 文本指标表：列少，宽度跟随容器。
+   这类表都有 colgroup，用 fixed 才严格按 colgroup 走；
+   auto 会把 colgroup 的宽度当"最小宽度"再重新平摊，反而不准。 */
+.wk-grid--text { min-width: 0; }
+.wk-grid--text td { vertical-align: top; }
+.wk-grid th,
+.wk-grid td {
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  padding: 9px 12px;
+  vertical-align: middle;
+  background: var(--surface);
+}
+.wk-grid th.wk-num { text-align: right; }
+.wk-grid th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--surface-2);
+  font-weight: 500;
+  color: var(--text-2);
+  text-align: left;
+  white-space: nowrap;
+  font-size: 12.5px;
+}
+.wk-grid .c1 { position: sticky; left: 0; z-index: 2; }
+.wk-grid .c2 { position: sticky; left: 120px; z-index: 2; box-shadow: 1px 0 0 var(--line); }
+.wk-grid th.c1, .wk-grid th.c2 { z-index: 5; }
+
+.wk-grid tr[data-start="true"] td { border-top: 1px solid var(--line-strong); }
+.wk-grid tbody tr:first-child td { border-top: 0; }
+/* 合计行：td 自带白底，会让 tr 上的背景色失效，这里统一压成浅灰 */
+.wk-grid tfoot td {
+  background: var(--surface-2);
+  font-weight: 500;
+  border-top: 1px solid var(--line-strong);
+}
+.wk-grid tr[data-zebra="true"] td { background: var(--surface-2); }
+.wk-grid tbody tr { transition: background-color var(--dur-1) var(--ease-out); }
+.wk-grid tbody tr:hover td { background: var(--primary-soft); }
+/* 悬停时首列同步跟随，否则 sticky 列会"跳色" */
+.wk-grid tbody tr:hover .c1 { background: var(--primary-soft); }
+
+.wk-cell-ambar { font-weight: 500; text-align: center; }
+
+/* 排序开关：打开才有拖拽，平时是普通按钮观感 */
+.wk-sort-toggle {
+  display: inline-flex; align-items: center; gap: 8px;
+  height: 36px; padding: 0 12px; font-size: 13px; cursor: pointer;
+  border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
+  background: var(--surface); color: var(--text-2);
+  transition: border-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out),
+    background-color var(--dur-1) var(--ease-out);
+}
+.wk-sort-toggle:hover { border-color: var(--text-3); color: var(--text); background: var(--surface-2); }
+.wk-sort-toggle[data-on="true"] {
+  border-color: var(--text); background: var(--surface-3); color: var(--text); font-weight: 500;
+}
+.wk-sort-toggle input { margin: 0; accent-color: var(--text); }
+
+/* 拖拽排序：只在开关打开时生效，放下即保存并自动关闭 */
+.wk-grid tr[draggable="true"] { cursor: grab; }
+.wk-grid tr[draggable="true"]:active { cursor: grabbing; }
+.wk-grid tr[data-dragging="true"] td { opacity: 0.35; }
+.wk-grid tbody tr { backface-visibility: hidden; }
+.wk-grid tr[data-drop-target="true"] td { box-shadow: inset 0 2px 0 var(--text); }
+.wk-grid tr[data-drop-target="true"] .c1 { background: var(--primary-soft); }
+.wk-cell-metric { color: var(--text); font-variant-numeric: tabular-nums; }
+.wk-cell-text { white-space: normal; word-break: break-word; color: var(--text-2); font-size: 12px; }
+.wk-empty { color: var(--text-3); }
+
+/* ================= 填报页的交互反馈 ================= */
+
+/* 左栏表单 + 右栏计算/校验：窄屏时右栏落到下面，
+   否则 320px 固定列会把科目表和输入框挤到变形 */
+.wk-fill-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 1240px) {
+  .wk-fill-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+}
+@media (max-width: 860px) {
+  .wk-fill-layout { gap: 12px; }
+}
+/* 科目表有二十来行，右侧「实时计算/校验」跟着滚走就等于没有。
+   窄屏已改成单列，sticky 只在大屏生效。 */
+@media (min-width: 1241px) {
+  .wk-fill-layout > div:last-child {
+    position: sticky;
+    top: 0;
+    align-self: start;
+  }
+}
+
+/* 正在填的那一行整行高亮：光标在哪个科目、视线就在哪一行 */
+.wk-grid tbody tr:focus-within td { background: var(--primary-soft); }
+.wk-grid tbody tr:focus-within .c1 { box-shadow: inset 2px 0 0 var(--info); }
+
+/* 分组行（经营 / 人工 / 管理费用…）左侧加一道竖线，长表单里更容易定位 */
+.wk-grid .wk-group-cell {
+  border-top: 1px solid var(--line-strong);
+  box-shadow: inset 2px 0 0 var(--line-strong);
+  padding-left: 10px;
+}
+
+/* 实时计算里的数值变化：闪一次底色，眼睛才抓得住 */
+.wk-flash {
+  display: inline-block;
+  margin: -2px -6px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  animation: wk-value-flash 660ms var(--ease-out);
+}
+@keyframes wk-value-flash {
+  0% { background-color: rgba(37, 99, 235, 0.16); }
+  55% { background-color: rgba(37, 99, 235, 0.10); }
+  100% { background-color: transparent; }
+}
+
+/* 校验项逐条滑入：一次冒出五六条时会显得"页面在跳"，错峰反而更稳 */
+.wk-issue { animation: wk-rise var(--dur-2) var(--ease-out) both; }
+
+/* 全部通过：给一个明确的"落定"感 */
+.wk-pass { animation: wk-pop var(--dur-3) var(--ease-out); }
+.wk-pass::before {
+  content: "";
+  display: inline-block;
+  width: 6px; height: 6px; margin-right: 7px;
+  border-radius: 50%; background: var(--ok);
+  vertical-align: middle;
+}
+
+/* 选人组件：保证触发区撑满容器（business-ui 内部按内容宽度收缩，会塌成一个 + 号） */
+.wk-user-picker > * { width: 100%; }
+.wk-user-picker button, .wk-user-picker [role="combobox"] { min-height: 36px; }
+
+/* Radix 浮层必须盖在弹窗之上（弹窗 .wk-overlay 是 z-index:100） */
+[data-radix-popper-content-wrapper] { z-index: 400 !important; }
+[data-radix-portal] { z-index: 400; }
+
+/* 选人触发区：让它更像一个输入框 */
+.wk-user-picker [role="combobox"] {
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  padding: 0 12px;
+  min-height: 36px;
+  transition: border-color var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out);
+}
+.wk-user-picker [role="combobox"]:focus-visible,
+.wk-user-picker [role="combobox"][data-state="open"] {
+  border-color: var(--text);
+  box-shadow: 0 0 0 3px rgba(17, 24, 39, 0.08);
+  outline: none;
+}
+
+/* ---------- 月度核算：整页两栏，两边都撑满视口 ---------- */
+/* 顶栏 60 + 内容区上下 padding 24/40 = 124 */
+.acct-page { display: flex; gap: 14px; height: calc(100dvh - 124px); min-height: 480px; }
+.acct-side {
+  width: 268px; flex: 0 0 268px; min-height: 0;
+  display: flex; flex-direction: column;
+  background: #fff; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden;
+}
+.acct-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.acct-head { flex: 0 0 auto; }
+.acct-table-wrap {
+  flex: 1; min-height: 0; overflow: auto;
+  background: #fff; border: 1px solid var(--line); border-radius: var(--radius);
+}
+.acct-group-row { cursor: pointer; }
+.acct-group-row:hover td { background: var(--primary-soft) !important; }
+.acct-noise { cursor: pointer; border-radius: 4px; }
+.acct-noise:hover { background: var(--primary-soft); box-shadow: inset 0 0 0 1px var(--primary-line); }
+@media (max-width: 900px) {
+  .acct-page { flex-direction: column; height: auto; }
+  .acct-side { width: auto; flex: none; height: 260px; }
+}
+
+/* ---------- 月度核算：通用表格与表单控件（不要复用周报 wk-grid，那套是稠密数据表） ---------- */
+.acct-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12.5px; table-layout: fixed; }
+.acct-table th {
+  background: var(--surface-2, #fafbfc); color: var(--muted); font-weight: 500; font-size: 11.5px;
+  text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap;
+}
+.acct-table td { padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.acct-table tbody tr:last-child td { border-bottom: 0; }
+.acct-table tbody tr:hover td { background: #fafbfd; }
+.acct-table .num { font-variant-numeric: tabular-nums; }
+
+.acct-input, .acct-select {
+  height: 34px; border: 1px solid var(--line); border-radius: 6px; padding: 0 10px;
+  font-size: 12.5px; outline: none; background: #fff; color: var(--text); font-family: inherit;
+  box-sizing: border-box;
+}
+.acct-input:focus, .acct-select:focus { border-color: var(--primary-line, #c7d7fb); }
+.acct-form-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.acct-form-field { display: grid; gap: 5px; }
+.acct-form-field > span { font-size: 11.5px; color: var(--muted); }
+
+/* ---------- 中台周报：事项下的项目表（贴近导出形态，表头吸顶） ---------- */
+.cb-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12.5px; table-layout: fixed; }
+.cb-table thead th {
+  position: sticky; top: 0; z-index: 2;
+  background: var(--surface-2); color: var(--text-3);
+  font-weight: 500; font-size: 11.5px; text-align: left;
+  padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap;
+}
+.cb-table tbody td { border-bottom: 1px solid var(--line); vertical-align: top; padding: 0; }
+.cb-table tbody tr:last-child td { border-bottom: 0; }
+.cb-table tbody tr:hover td { background: #fafbfd; }
+
+.cb-seq {
+  text-align: center; color: var(--text-3); font-size: 11.5px;
+  font-variant-numeric: tabular-nums; padding: 11px 0 !important;
+}
+.cb-cell { padding: 0 !important; }
+.cb-cell-area {
+  width: 100%; min-height: 88px; border: 0; outline: none; resize: vertical;
+  padding: 9px 10px; font: 400 12.5px/1.75 var(--font-body);
+  background: transparent; color: var(--text); box-sizing: border-box;
+}
+.cb-cell-area:focus { background: #fff; box-shadow: inset 0 0 0 1px var(--line-strong); }
+.cb-cell-area:disabled { color: var(--text-2); cursor: default; }
+
+.cb-cell-input {
+  width: 100%; border: 0; outline: none; background: transparent;
+  padding: 11px 10px; font: 400 12.5px/1.7 var(--font-body);
+  color: var(--text); box-sizing: border-box;
+}
+.cb-cell-input:focus { background: #fff; box-shadow: inset 0 0 0 1px var(--line-strong); }
+
+.cb-row-del {
+  border: 0; background: transparent; color: var(--text-3);
+  font-size: 11.5px; cursor: pointer; padding: 5px 7px; border-radius: 4px;
+}
+.cb-row-del:hover { color: var(--danger); background: var(--surface-2); }
+
+/* ---------- 中台周报：全量公示表（11 列，事项/月目标纵向合并） ---------- */
+.cb-grid-table tbody td.cb-grid-cell {
+  padding: 9px 10px; border-bottom: 1px solid var(--line);
+  font-size: 12px; line-height: 1.75; vertical-align: top;
+  white-space: pre-wrap; word-break: break-word;
+}
+.cb-grid-table tbody tr:last-child td.cb-grid-cell { border-bottom: 0; }
+.cb-grid-cell.center { text-align: center; }
+.cb-grid-table tbody tr:hover td { background: #fafbfd; }

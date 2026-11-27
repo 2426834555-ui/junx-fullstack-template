@@ -1,0 +1,56 @@
+/**
+ * Semi Design × 双发布模板主题适配层
+ *
+ * 解决两件事：
+ * 1. 引入 Semi 全量 CSS（--semi-* 变量体系，自带浅色主题）
+ * 2. 让 Semi 与模板现有 Tailwind 主题（蓝色主色、飞书系字体）观感一致
+ *
+ * 为什么不用按需 import 组件的 scss：
+ *   模板同时要跑妙搭（Vite preset）和独立服务器（精简 Vite build）两条构建，
+ *   全量 CSS 最稳，不会因 preset 的 scss loader 差异导致某一边样式丢失。
+ *   gzip 后约 40KB，可接受。若要极致体积，后续可按组件引入 lib/es/<组件>/style/index.css。
+ */
+
+@import '@douyinfe/semi-ui/dist/css/semi.css';
+
+/* 只覆盖与模板主题相关的少数变量，其余沿用 Semi 默认值 */
+:root {
+  /* 主色对齐 Tailwind --primary hsl(221 83% 53%) ≈ #2f6fed，Semi 默认 blue-5 #0064fa 已很接近，
+     这里统一到模板主色，让 Semi 按钮和 shadcn 按钮看起来是同一套 */
+  --semi-blue-0: 235, 243, 255;
+  --semi-blue-1: 207, 225, 255;
+  --semi-blue-2: 160, 194, 255;
+  --semi-blue-3: 105, 157, 253;
+  --semi-blue-4: 61, 122, 246;
+  --semi-blue-5: 47, 111, 237;   /* #2f6fed 主色 */
+  --semi-blue-6: 38, 94, 210;    /* hover */
+  --semi-blue-7: 30, 76, 180;    /* active */
+
+  /* 圆角统一到模板的 0.5rem */
+  --semi-border-radius-small: 4px;
+  --semi-border-radius-medium: 6px;
+  --semi-border-radius-large: 10px;
+  --semi-border-radius-extra-small: 2px;
+
+  /* 字体对齐 --font-sans（飞书/系统字体栈） */
+  --semi-font-family: 'LarkHackSafariFont', -apple-system, BlinkMacSystemFont,
+    'Helvetica Neue', 'PingFang SC', 'Microsoft Yahei', 'Segoe UI', sans-serif;
+}
+
+/* Semi 的 button/input 在 Tailwind preflight 下边框会被重置为 0，
+   显式补回（preflight 的 border-width:0 优先级高，只能 specificity 压过） */
+.semi-button,
+.semi-input,
+.semi-input-number,
+.semi-select,
+.semi-datepicker,
+.semi-textarea {
+  border-width: var(--semi-border-width, 1px);
+  border-style: solid;
+}
+
+/* 让 Semi 组件继承模板的中文字体栈 */
+[class^='semi-'],
+[class*=' semi-'] {
+  font-family: var(--semi-font-family);
+}

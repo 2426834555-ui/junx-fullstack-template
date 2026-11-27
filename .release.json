@@ -1,0 +1,6 @@
+{
+  "platform": "miaoda",
+  "appId": "REPLACE_WITH_YOUR_MIAODA_APP_ID",
+  "branch": "sprint/default",
+  "bundle": "dist/client"
+}

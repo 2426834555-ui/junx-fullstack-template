@@ -1,0 +1,14 @@
+@import '@lark-apaas/client-toolkit/lib/index.css';
+@import "tw-animate-css";
+@import "./tailwind-theme.css";
+@import "./typography.css";
+/* Semi Design 主题：必须在 Tailwind 之后引入，确保 --semi-* 覆盖生效 */
+@import "./semi-theme.css";
+
+@import "./workspace.css";
+
+@import "./workspace-access.css";
+
+@import "./workspace-admin.css";
+
+@config "../../tailwind.config.ts";
